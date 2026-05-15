@@ -1,0 +1,192 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TaskStatus {
+  pending
+  in_progress
+  completed
+  cancelled
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+  urgent
+}
+
+enum DealStage {
+  lead
+  qualified
+  proposal
+  negotiation
+  won
+  lost
+}
+
+enum ActivityType {
+  note
+  call
+  email
+  meeting
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  password     String?
+  name         String
+  role         String     @default("user")
+  jobTitle     String?
+  authProvider String     @default("local")
+  managerId    String?
+  manager      User?      @relation("UserHierarchy", fields: [managerId], references: [id])
+  subordinates User[]     @relation("UserHierarchy")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  deals        Deal[]
+  tasks        Task[]
+  activities   Activity[]
+  visitReports VisitReport[]
+}
+
+model Tag {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  color     String    @default("#6366f1")
+  contacts  Contact[]
+  companies Company[]
+  createdAt DateTime  @default(now())
+}
+
+model Company {
+  id         String   @id @default(uuid())
+  name       String
+  website    String?
+  industry   String?
+  size       String?
+  phone      String?
+  email      String?
+  address    String?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  contacts   Contact[]
+  deals      Deal[]
+  tasks      Task[]
+  tags       Tag[]
+  activities Activity[]
+  visitReports VisitReport[]
+}
+
+model Contact {
+  id         String   @id @default(uuid())
+  firstName  String
+  lastName   String
+  email      String?
+  phone      String?
+  jobTitle   String?
+  source     String?
+  notes      String?
+  companyId  String?
+  company    Company? @relation(fields: [companyId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  deals      Deal[]
+  tasks      Task[]
+  tags       Tag[]
+  activities Activity[]
+  visitReports VisitReport[]
+}
+
+model Deal {
+  id          String    @id @default(uuid())
+  title       String
+  value       Float
+  stage       DealStage @default(lead)
+  probability Int       @default(0)
+  closeDate   DateTime?
+  companyId   String?
+  company     Company?  @relation(fields: [companyId], references: [id])
+  contactId   String?
+  contact     Contact?  @relation(fields: [contactId], references: [id])
+  ownerId     String?
+  owner       User?     @relation(fields: [ownerId], references: [id])
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tasks       Task[]
+  activities  Activity[]
+  visitReports VisitReport[]
+}
+
+model Task {
+  id           String       @id @default(uuid())
+  title        String
+  description  String?
+  status       TaskStatus   @default(pending)
+  priority     TaskPriority @default(medium)
+  dueDate      DateTime?
+  contactId    String?
+  contact      Contact?     @relation(fields: [contactId], references: [id])
+  companyId    String?
+  company      Company?     @relation(fields: [companyId], references: [id])
+  dealId       String?
+  deal         Deal?        @relation(fields: [dealId], references: [id])
+  assignedToId String?
+  assignedTo   User?        @relation(fields: [assignedToId], references: [id])
+  parentTaskId String?
+  parent       Task?        @relation("TaskHierarchy", fields: [parentTaskId], references: [id])
+  subtasks     Task[]       @relation("TaskHierarchy")
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Activity {
+  id          String       @id @default(uuid())
+  type        ActivityType @default(note)
+  title       String
+  description String?
+  contactId   String?
+  contact     Contact?     @relation(fields: [contactId], references: [id])
+  companyId   String?
+  company     Company?     @relation(fields: [companyId], references: [id])
+  dealId      String?
+  deal        Deal?        @relation(fields: [dealId], references: [id])
+  userId      String
+  user        User         @relation(fields: [userId], references: [id])
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+}
+
+model VisitReport {
+  id           String    @id @default(uuid())
+  date         DateTime
+  type         String    @default("visit")
+  objectives   String?
+  summary      String
+  clientNeeds  String?
+  nextSteps    String?
+  sentiment    String?
+  contactId    String?
+  contact      Contact?  @relation(fields: [contactId], references: [id])
+  companyId    String?
+  company      Company?  @relation(fields: [companyId], references: [id])
+  dealId       String?
+  deal         Deal?     @relation(fields: [dealId], references: [id])
+  userId       String
+  user         User      @relation(fields: [userId], references: [id])
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
